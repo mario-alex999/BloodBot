@@ -1,0 +1,7 @@
+{
+  "name": "bloodbot",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "framework": "vite",
+  "cleanUrls": true
+}

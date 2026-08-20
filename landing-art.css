@@ -1,0 +1,5 @@
+/* Dedicated landing-page collision art supplied by the product owner. */
+.hero-art{background:linear-gradient(90deg,#080807 0%,#08080724 28%,#08080712 70%,#08080766 100%),linear-gradient(0deg,#080807 0%,transparent 36%),url('/assets/arena/landing-collision.jpg') center 42%/cover!important}
+.hero-art:after{background:linear-gradient(120deg,transparent 35%,#e47c3512 52%,transparent 68%),radial-gradient(ellipse at 50% 45%,transparent 22%,#0808074d 84%)}
+.hero-caption{background:linear-gradient(90deg,transparent,#08080799 18%,#08080799 82%,transparent);padding:9px 22px;bottom:20px}
+@media(max-width:760px){.hero-art{background:linear-gradient(0deg,#080807 0%,#0808071a 60%),url('/assets/arena/landing-collision.jpg') center 38%/cover!important}.hero-caption{right:10px;bottom:20px}}

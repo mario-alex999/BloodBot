@@ -1,0 +1,15 @@
+backend/node_modules/
+node_modules/
+backend/dist/
+out/
+cache/
+.env
+tmp/
+.env
+.env.*
+!.env.example
+gladiator-secrets.env
+.imagegen-venv/
+backend/.env
+.vercel
+.env*

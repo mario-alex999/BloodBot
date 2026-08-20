@@ -1,0 +1,14 @@
+backend/
+contracts/
+deployments/
+lib/
+script/
+test/
+tmp/
+*.env
+*.log
+node_modules/
+.imagegen-venv/
+"ChatGPT Image Aug 18, 2026, 07_27_44 PM.png"
+glad back*.jfif
+gladiator i.png
