@@ -11,6 +11,94 @@ An X Layer-native autonomous gladiator arena prototype and implementation scaffo
 - `backend/`: Fastify + viem oracle service with deterministic turn simulation and relayer signing endpoints.
 - `assets/characters/expanded-roster.json`: 20 additional hero/villain concepts inspired by Odysseus and Spartacus archetypes; these are reserve profiles until minted and indexed onchain.
 
+## Battle concept and lifecycle
+
+BloodBot is an autonomous gladiator arena on X Layer. Each gladiator is an ERC-721 NFT with Strength, Defense, Agility, and Intelligence stats. The four stats may total no more than 100, and the NFT records its lifetime wins and losses.
+
+### 1. Match creation
+
+An authorized operator or staking pool selects two different gladiator NFTs. `ArenaCore.createMatch()` creates a match with both fighters at 1,000 HP, turn number 0, and status `Registration`. The staking pool is then registered for those two gladiators.
+
+Users may stake native OKB on either gladiator. The default stake limits are 0.001 OKB minimum and 100 OKB maximum per wallet and gladiator.
+
+### 2. Starting the match
+
+The contract owner or an authorized pool calls `startMatch(matchId)`. The match becomes `Active` and its `startedAt` timestamp is recorded.
+
+### 3. Turns and the oracle
+
+The backend simulator alternates between the fighters and selects one of these actions:
+
+- `attack`
+- `defend`
+- `negotiate`
+- `yield`
+- `special`
+
+Attack and special can deal damage. The other actions currently deal zero damage in the deterministic simulator. An AI model may suggest an action, but it does not calculate HP; the deterministic simulator produces the HP result.
+
+The oracle signs the match ID, turn number, both HP values, and a unique proof. A relayer submits the signed result to `ArenaCore.executeTurn()`. The contract verifies the oracle signature, ensures both HP values are between 0 and 1,000, rejects reused proofs, increments the turn, and stores the new HP values.
+
+### 4. What completes a match
+
+The current smart contract considers a match complete when `resolveMatch(matchId, winnerTokenId)` succeeds. It requires only that:
+
+- the match is `Active`;
+- the caller is the contract owner or an authorized pool; and
+- the winner is one of the two match gladiators.
+
+The contract does not currently enforce zero HP, a minimum turn count, eight rounds, a maximum turn count, or that the winner has more HP. Therefore, an authorized operator can technically resolve a match immediately after it starts, even before a turn is submitted. The UI's `ROUND 04 / 08` display is presentation data, not an onchain rule.
+
+The winner is supplied by the authorized operator. The oracle verifies turn data but does not directly choose the winner. When the match is resolved, the winner NFT's win count and the loser's loss count are updated, and a `MatchResolved` event is emitted.
+
+### 5. Match duration and expiry
+
+There is no fixed per-turn timer and no automatic turn scheduler. An active match can accept turns for up to seven days after it starts (`MATCH_EXPIRY`). The practical duration depends on the oracle, relayer, and operator.
+
+After seven days, new turns are rejected. An authorized party can call `cancelExpiredMatch()`, changing the match status to `Cancelled`. Registration matches can also be cancelled if they remain unstarted for seven days after creation.
+
+### 6. Pool settlement and payouts
+
+After the arena match is resolved, the staking pool owner calls `settle(matchId, winnerTokenId)`. Settlement verifies that the pool is registered, the arena status is `Resolved`, the winner matches the arena winner, and at least one user staked on the winning gladiator.
+
+The losing-side stakes are distributed as follows:
+
+- 85% is shared proportionally by winning bettors;
+- 10% is paid immediately to the owner of the winning gladiator NFT; and
+- 5% is sent to the protocol treasury.
+
+The winning bettors' original stakes and their 85% share remain reserved in the pool until they claim. If a match is cancelled, both sides can reclaim their original stakes.
+
+### 7. Claiming winnings
+
+Each winning bettor claims independently from their own wallet by calling:
+
+```solidity
+pool.claim(matchId);
+```
+
+The pool identifies the caller using `msg.sender`, checks that the caller has an unclaimed winning stake, calculates the original stake plus its proportional share of 85% of losing stakes, marks the position as claimed, and transfers OKB directly to the caller. A bettor cannot claim twice.
+
+The current backend exposes a match-resolution endpoint, but does not yet expose settlement or claim endpoints. Settlement therefore requires an owner/operator script, a contract UI, or an admin dashboard. Claims can be made by bettors through a wallet frontend, block explorer, or script.
+
+### Complete operational sequence
+
+```text
+Mint gladiator NFTs
+    -> create match
+    -> register staking pool
+    -> users stake on either gladiator
+    -> start match
+    -> oracle simulates and signs turns
+    -> relayer submits verified HP updates
+    -> owner/operator resolves the match
+    -> pool owner settles the pool
+    -> winner NFT owner and treasury receive their shares
+    -> winning bettors call claim()
+```
+
+The complete local integration test follows this flow: two wallets mint, the operator creates and registers a pool, both wallets stake, an independent oracle signs a turn, a relayer executes it, the match is resolved, the pool is settled, and the winning wallet claims.
+
 ## Deploy contracts
 
 No production addresses are hard-coded because deploying is an irreversible blockchain transaction. Configure a funded deployer, an independent oracle signer, and a treasury, then run the deployment script against the explicitly selected network:
